@@ -34,7 +34,9 @@ Atualizado em 03/12/2026.
 - Conferir a distribuição contínua e os arquivos exportados com um SVG de produção. Para reconstruir a partir do checkout local do NAS, sincronize primeiro a pasta com o GitHub.
 
 ## Fita de LED — 03/12
-- O modo de fita acompanha o centro ou a borda em faixas contínuas e usa fileiras contínuas no preenchimento. Cada faixa respeita o intervalo de corte, a folga do contorno e os vazados. A prévia e os arquivos exportados usam o mesmo traçado. A metragem soma os comprimentos das faixas.
+- O modo de fita acompanha o centro ou a borda em faixas contínuas e une fileiras vizinhas em zigue-zague no preenchimento, com ligações dentro da margem e fora dos vazados. Cada faixa respeita o intervalo de corte, a folga do contorno e os vazados. A prévia e os arquivos exportados usam o mesmo traçado. A metragem soma os comprimentos das faixas.
 - As quatro suítes em `tests/` passaram. A regressão cobre faixa longa, curva, intervalo de corte, folgas, seleção do modo de fita e metragem com reserva.
 - Publicado no contêiner `planificador-acm` em 03/12. Os quatro arquivos foram verificados por SHA-256. A imagem `planificador-bandejas-acm-planificador-acm:latest` foi reconstruída a partir do mesmo código e validada pelo auxiliar `led-build-fita-20261203`, sem portas publicadas. A versão anterior ficou em `/tmp/led-fita-anterior.JpfMHK` no contêiner ativo.
 - No navegador do NAS, o exemplo em modo borda gerou quatro faixas contínuas, somando 8,75 m de fita e 9,65 m com reserva de 10%.
+- Testes locais do zigue-zague cobrem as duas orientações, alternância das fileiras, vazados e comprimentos no intervalo de corte. No NAS, o exemplo de preenchimento produziu oito trechos em zigue-zague, com 14 m de fita e 15,4 m com reserva. A legenda e a tabela coincidiram para os três elementos.
+- A revisão foi publicada no contêiner `planificador-acm`. A imagem `planificador-bandejas-acm-planificador-acm:latest` foi validada pelo auxiliar `led-build-zigue-revisao-20261203`. As cópias anteriores ficaram em `/tmp/led-zigue-zague-anterior.cEi` e `/tmp/led-legenda-anterior.dEOkGJ` no contêiner ativo.

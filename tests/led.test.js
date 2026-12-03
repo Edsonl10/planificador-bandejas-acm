@@ -11,7 +11,7 @@ const ringResult=E.distribute(ring);assert.ok(ringResult.modules.length>5);asser
 const a=E.distribute(input('fill')),bInput=input('fill');bInput.rowGap=30;const b=E.distribute(bInput);assert.ok(a.modules.length>b.modules.length,'row gap changes quantity');
 const inset=input('fill');inset.edge=40;assert.ok(E.distribute(inset).modules.length<a.modules.length,'edge distance reduces fill');
 const tape=input();tape.length=25;tape.gap=0;tape.type='strip';const t=E.distribute(tape);assert.ok(t.modules.some(strip=>strip.length>tape.length*3),'one continuous strip spans several cut intervals');
-for(const ctx of [tape,{...ring,type:'strip',length:25,gap:0},{...tape,mode:'fill',orientation:90}]){
+for(const ctx of [tape,{...ring,type:'strip',length:25,gap:0},{...ring,type:'strip',length:25,gap:0,mode:'fill'},{...tape,mode:'fill',orientation:90}]){
  const layout=E.distribute(ctx);
  assert.ok(layout.modules.length>0,ctx.mode+' distributes tape');
  for(const [i,strip] of layout.modules.entries()){
@@ -21,6 +21,19 @@ for(const ctx of [tape,{...ring,type:'strip',length:25,gap:0},{...tape,mode:'fil
   assert.ok(E.fits(strip,{...ctx,distance:layout.distance,groupMap:layout.groupMap},layout.modules,i),'tape stays within the artwork and avoids other tapes');
  }
  if(ctx.mode==='border')assert.ok(layout.modules.some(strip=>strip.path.length>5&&strip.length>ctx.length*4),'a curved contour forms one long strip');
+}
+for(const orientation of [0,90]){
+ const ctx={...tape,mode:'fill',orientation};
+ const {modules:[strip],modules}=E.distribute(ctx);
+ assert.equal(modules.length,1,'neighboring rows of a rectangle form one strip');
+ const along=orientation===90?'y':'x',across=orientation===90?'x':'y';
+ const directions=[];
+ for(let i=1;i<strip.path.length;i++){
+  const a=strip.path[i-1],b=strip.path[i];
+  if(Math.abs(a[across]-b[across])<1e-6)directions.push(Math.sign(b[along]-a[along]));
+ }
+ assert.ok(directions.length>=5,'a single strip covers multiple rows');
+ assert.ok(directions.every((dir,i)=>Math.abs(dir)===1&&(!i||dir===-directions[i-1])),'successive rows alternate directions');
 }
 console.log('PASS: central, border, inner contours, fill, edge clearance, row gap, strip segments and collision checks');
 
