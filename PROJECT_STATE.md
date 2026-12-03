@@ -31,8 +31,10 @@ Atualizado em 03/12/2026.
 - Distribuição geométrica indicativa para orçamento e montagem. Confirmar circuitos, fontes e uniformidade luminosa no projeto de instalação.
 
 ## Próximo passo
-- Atualizar a imagem do NAS, importar novamente o SVG real e conferir a distribuição contínua e os arquivos exportados.
+- Conferir a distribuição contínua e os arquivos exportados com um SVG de produção. Para reconstruir a partir do checkout local do NAS, sincronize primeiro a pasta com o GitHub.
 
 ## Fita de LED — 03/12
 - O modo de fita acompanha o centro ou a borda em faixas contínuas e usa fileiras contínuas no preenchimento. Cada faixa respeita o intervalo de corte, a folga do contorno e os vazados. A prévia e os arquivos exportados usam o mesmo traçado. A metragem soma os comprimentos das faixas.
-- As quatro suítes em `tests/` passaram. A regressão cobre faixa longa, curva, intervalo de corte, folgas, seleção do modo de fita e metragem com reserva. A validação no NAS depende da atualização da imagem.
+- As quatro suítes em `tests/` passaram. A regressão cobre faixa longa, curva, intervalo de corte, folgas, seleção do modo de fita e metragem com reserva.
+- Publicado no contêiner `planificador-acm` em 03/12. Os quatro arquivos foram verificados por SHA-256. A imagem `planificador-bandejas-acm-planificador-acm:latest` foi reconstruída a partir do mesmo código e validada pelo auxiliar `led-build-fita-20261203`, sem portas publicadas. A versão anterior ficou em `/tmp/led-fita-anterior.JpfMHK` no contêiner ativo.
+- No navegador do NAS, o exemplo em modo borda gerou quatro faixas contínuas, somando 8,75 m de fita e 9,65 m com reserva de 10%.
