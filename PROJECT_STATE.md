@@ -1,6 +1,6 @@
 # PROJECT_STATE
 
-Atualizado em 09/11/2026.
+Atualizado em 03/12/2026.
 
 ## Estado atual
 - Produção: planificador ACM/metalon estático em Docker/Nginx no NAS, porta 8088. O ajuste das travessas laterais do commit `bb0dae2` está ativo em `http://192.168.1.36:8088/`. A imagem `planificador-bandejas-acm-planificador-acm:latest` (ID `8fe7664fd50a`) foi construída do mesmo commit e verificada pelo auxiliar `acm-build-travessas-20261109`, que terminou sem porta publicada. O contêiner de produção segue em execução com o HTML atualizado.
@@ -28,7 +28,11 @@ Atualizado em 09/11/2026.
 - No navegador do NAS, a versão corrigida gerou 42 módulos no exemplo central, 90 na borda, 96 no preenchimento e 8,45 m de fita; a reserva negativa e a aba lateral negativa foram rejeitadas. A confirmação dos arquivos baixados e o teste com SVG real seguem pendentes.
 - Em renderização e cálculo locais, o SVG real de contornos passou de máscara vazia para 12 elementos: 134 módulos no centro, 338 na borda e 466 no preenchimento, sem elementos vazios. O arquivo do cliente não foi adicionado ao repositório.
 - No navegador do NAS, o teste sintético de contornos passou com vazado e desenho misto preservados; o exemplo padrão gerou 42 módulos com a nova versão.
-- Distribuição geométrica indicativa para orçamento/montagem; não dimensiona circuitos ou fontes nem garante uniformidade luminosa. A fita usa trechos retos no intervalo de corte; emendas/conectores não entram na metragem.
+- Distribuição geométrica indicativa para orçamento e montagem. Confirmar circuitos, fontes e uniformidade luminosa no projeto de instalação.
 
 ## Próximo passo
-- Recarregar a página, importar novamente o SVG real e testar o cálculo no navegador; conferir os arquivos exportados. Verificar o funcionamento após qualquer recriação do contêiner.
+- Atualizar a imagem do NAS, importar novamente o SVG real e conferir a distribuição contínua e os arquivos exportados.
+
+## Fita de LED — 03/12
+- O modo de fita acompanha o centro ou a borda em faixas contínuas e usa fileiras contínuas no preenchimento. Cada faixa respeita o intervalo de corte, a folga do contorno e os vazados. A prévia e os arquivos exportados usam o mesmo traçado. A metragem soma os comprimentos das faixas.
+- As quatro suítes em `tests/` passaram. A regressão cobre faixa longa, curva, intervalo de corte, folgas, seleção do modo de fita e metragem com reserva. A validação no NAS depende da atualização da imagem.

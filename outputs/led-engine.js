@@ -89,6 +89,12 @@ function contours(mask,w,h,sx,sy,labels,distance,offset){
 }
 function overlaps(a,b){for(const poly of [a,b])for(let j=0;j<4;j++){const p=poly[j],q=poly[(j+1)%4],nx=-(q.y-p.y),ny=q.x-p.x;const aa=a.map(v=>v.x*nx+v.y*ny),bb=b.map(v=>v.x*nx+v.y*ny);if(Math.min(Math.max(...aa),Math.max(...bb))-Math.max(Math.min(...aa),Math.min(...bb))<=1e-6)return false;}return true;}
 function fits(m,ctx,others,skip=-1){
+ if(ctx.type==='strip'){
+  const grid=stripGrid(ctx);
+  others.forEach((other,i)=>{if(i!==skip)grid.add(stripPoints(other,ctx.length));});
+  const group=m.group;
+  return grid.samples(stripPoints(m,ctx.length)).every(p=>grid.groupAt(p)===group&&!grid.blocked(p));
+ }
  const poly=corners(m,ctx.length,ctx.width),inMask=p=>{const x=Math.floor(p.x/ctx.sx),y=Math.floor(p.y/ctx.sy);return x>=0&&x<ctx.w&&y>=0&&y<ctx.h&&ctx.mask[y*ctx.w+x]&&(!ctx.edge||!ctx.distance||ctx.distance[y*ctx.w+x]>=ctx.edge+Math.hypot(ctx.sx,ctx.sy)/2);};
  // Sample the face, not only corners: a rectangle must also avoid letter counters.
  const nx=Math.min(256,Math.max(6,Math.ceil(ctx.length/Math.min(ctx.sx,ctx.sy)))),ny=Math.min(128,Math.max(2,Math.ceil(ctx.width/Math.min(ctx.sx,ctx.sy))));
@@ -97,10 +103,128 @@ function fits(m,ctx,others,skip=-1){
  for(let i=0;i<others.length;i++){if(i===skip)continue;const o=others[i];if(Math.hypot(o.x-m.x,o.y-m.y)>radius)continue;const other=corners(o,ctx.length,ctx.width),dist=polygonDistance(poly,other),angle=m.angle*Math.PI/180,perp=Math.abs(-(o.x-m.x)*Math.sin(angle)+(o.y-m.y)*Math.cos(angle)),required=ctx.mode==='fill'&&perp>ctx.width/2?(ctx.rowGap??ctx.gap):ctx.gap;if(dist<required-.05)return false;if(dist<.001&&overlaps(poly,other))return false;}
  return true;
 }
+function stripPoints(strip,cutStep){
+ const angle=strip.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+ const points=strip.path||[{x:-cutStep/2,y:0},{x:cutStep/2,y:0}];
+ return points.map(p=>({x:strip.x+p.x*c-p.y*s,y:strip.y+p.x*s+p.y*c}));
+}
+function stripGrid(ctx){
+ const step=Math.min(ctx.sx,ctx.sy,ctx.width/4);
+ const minInset=(ctx.edge||0)+ctx.width/2+Math.hypot(ctx.sx,ctx.sy)/2;
+ const cell=ctx.width+Math.max(ctx.gap,ctx.mode==='fill'?(ctx.rowGap??ctx.gap):0);
+ const grid=new Map();
+ function samples(points){
+  const output=[points[0]];
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i],count=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/step);
+   if(output.length+count>400000)throw Error('Fita muito estreita para o tamanho do letreiro. Confira a escala.');
+   for(let j=1;j<=count;j++)output.push(j===count?b:{x:a.x+(b.x-a.x)*j/count,y:a.y+(b.y-a.y)*j/count});
+  }
+  return output;
+ }
+ function groupAt(p){
+  const x=Math.floor(p.x/ctx.sx),y=Math.floor(p.y/ctx.sy);
+  if(x<0||x>=ctx.w||y<0||y>=ctx.h)return -1;
+  const i=y*ctx.w+x;
+  return ctx.distance[i]>=minInset?ctx.groupMap[i]-1:-1;
+ }
+ function blocked(p){
+  const x=Math.floor(p.x/cell),y=Math.floor(p.y/cell);
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   const nearby=grid.get((x+dx)+':'+(y+dy));
+   if(!nearby)continue;
+   for(const q of nearby){
+    const acrossRows=ctx.mode==='fill'&&Math.abs(ctx.orientation===90?p.x-q.x:p.y-q.y)>ctx.width/2;
+    const required=ctx.width+(acrossRows?(ctx.rowGap??ctx.gap):ctx.gap);
+    if(Math.hypot(p.x-q.x,p.y-q.y)<required-1e-6)return true;
+   }
+  }
+  return false;
+ }
+ function add(points){
+  for(const p of samples(points)){
+   const key=Math.floor(p.x/cell)+':'+Math.floor(p.y/cell);
+   if(!grid.has(key))grid.set(key,[]);
+   grid.get(key).push(p);
+  }
+ }
+ return{samples,groupAt,blocked,add};
+}
+function cutStrip(points,cutStep,group){
+ let len=0;
+ const distances=[0];
+ for(let i=1;i<points.length;i++){
+  len+=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);
+  distances.push(len);
+ }
+ const length=Math.floor((len+1e-7)/cutStep)*cutStep;
+ if(length<cutStep)return null;
+ const edge={pts:points,distances},start=Math.max(0,(len-length)/2),end=Math.min(len,start+length);
+ const anchor=onPath(edge,start),path=[{x:0,y:0}];
+ const relative=p=>({x:p.x-anchor.x,y:p.y-anchor.y});
+ for(let i=1;i<points.length-1;i++){
+  if(distances[i]<=start||distances[i]>=end)continue;
+  // Suppress intermediate vertices on straight runs without changing their length.
+  const a=points[i-1],b=points[i],c=points[i+1];
+  if(Math.abs(cross(a,b,c))>1e-7||(b.x-a.x)*(c.x-b.x)+(b.y-a.y)*(c.y-b.y)<0)path.push(relative(b));
+ }
+ path.push(relative(onPath(edge,end)));
+ return{x:anchor.x,y:anchor.y,angle:0,group,length,path};
+}
+function distributeStrips(ctx,groups){
+ const grid=stripGrid(ctx),output=[];
+ let totalSamples=0;
+ function scan(path,closed=false,onlyGroup){
+  let points=grid.samples(path);
+  totalSamples+=points.length;
+  if(totalSamples>800000)throw Error('Fitas muito estreitas para o tamanho do letreiro. Confira a escala.');
+  if(closed){
+   const breakAt=points.findIndex(p=>grid.groupAt(p)<0||grid.blocked(p));
+   if(breakAt>0)points=points.slice(breakAt,-1).concat(points.slice(0,breakAt+1));
+  }
+  let run=[],group=-1;
+  function finish(){
+   if(run.length<2)return;
+   const strip=cutStrip(run,ctx.length,group);
+   if(!strip)return;
+   grid.add(stripPoints(strip,ctx.length));
+   output.push(strip);
+  }
+  for(const point of points){
+   const next=grid.groupAt(point);
+   const available=next>=0&&(onlyGroup===undefined||next===onlyGroup)&&!grid.blocked(point);
+   if(run.length&&(next!==group||!available)){
+    finish();run=[];group=-1;
+    if(available&&grid.blocked(point))continue;
+   }
+   if(available){run.push(point);group=next;}
+  }
+  finish();
+ }
+ if(ctx.mode==='fill'){
+  const vertical=ctx.orientation===90;
+  const across=vertical?ctx.widthMM:ctx.heightMM,along=vertical?ctx.heightMM:ctx.widthMM;
+  const pitch=ctx.width+(ctx.rowGap??ctx.gap);
+  for(let offset=ctx.width/2+(ctx.edge||0)+Math.hypot(ctx.sx,ctx.sy);offset<across;offset+=pitch){
+   scan(vertical?[{x:offset,y:0},{x:offset,y:along}]:[{x:0,y:offset},{x:along,y:offset}]);
+  }
+ }else{
+  for(const group of groups){
+   const start=output.length;
+   for(const edge of group.edges.sort((a,b)=>b.len-a.len))scan(edge.pts,edge.closed,group.group);
+   if(ctx.mode==='central'&&output.length===start){
+    const x=(group.sumX/group.area+.5)*ctx.sx,y=(group.sumY/group.area+.5)*ctx.sy,half=ctx.length/2;
+    scan([{x:x-half,y},{x:x+half,y}],false,group.group);
+    if(output.length===start)scan([{x,y:y-half},{x,y:y+half}],false,group.group);
+   }
+  }
+ }
+ return output;
+}
 function distribute(input){
  const {mask,w,h,sx,sy,length,width,gap}=input;if(!(length>0&&width>0&&gap>=0))throw Error('Dimensões inválidas.');
  const comp=components(mask,w,h);if(comp.groups.length>500)throw Error('SVG muito fragmentado. Simplifique as curvas antes de importar.');
- const mode=input.mode||'central',distance=distanceField(mask,w,h,sx,sy),parts=mode==='central'?chains(thin(mask,w,h),w,h,sx,sy,comp.groups,comp.labels):comp.groups.map(g=>({...g,edges:[]})),ctx={...input,distance},modules=[];
+ const mode=input.mode||'central',distance=distanceField(mask,w,h,sx,sy),parts=mode==='central'?chains(thin(mask,w,h),w,h,sx,sy,comp.groups,comp.labels):comp.groups.map(g=>({...g,edges:[]})),ctx={...input,mode,distance},modules=[];
  const groups=parts.filter(p=>p.area>=3).sort((a,b)=>a.minX-b.minX||a.minY-b.minY);
  // Group detached dots over a stem. Holes stay part of the same connected shape.
  let next=0;for(const g of groups){const stem=groups.find(o=>o!==g&&o.minY>g.maxY&&Math.min(o.maxX,g.maxX)>Math.max(o.minX,g.minX)&&o.maxY-o.minY>(g.maxY-g.minY)*1.6&&o.minY-g.maxY<(g.maxY-g.minY)*2);g.parent=stem||g;}
@@ -108,6 +232,11 @@ function distribute(input){
  for(const g of groups){let parent=g;while(parent.parent!==parent)parent=parent.parent;g.group=parent.group;}
  const groupMap=new Int32Array(mask.length);for(let i=0;i<mask.length;i++){const label=comp.labels[i],group=label?parts[label-1].group:undefined;groupMap[i]=group===undefined?0:group+1;}
  if(mode==='border'){for(const e of contours(mask,w,h,sx,sy,comp.labels,distance,(input.edge||0)+width/2+Math.max(sx,sy))){const part=parts[e.label-1];part.edges.push(e);}}
+ if(input.type==='strip'){
+  const strips=distributeStrips({...ctx,groupMap},groups);
+  const summary=Array.from({length:next},(_,id)=>({id,name:'Elemento '+String(id+1).padStart(2,'0'),count:strips.filter(strip=>strip.group===id).length}));
+  return{modules:strips,groups:summary,distance,groupMap,unplaced:summary.filter(g=>!g.count).length};
+ }
  const pitch=length+gap;
  if(mode==='fill'){const angle=input.orientation===90?90:0,stepX=angle?width+(input.rowGap??gap):length+gap,stepY=angle?length+gap:width+(input.rowGap??gap);if(stepX<=0||stepY<=0)throw Error('O espaçamento precisa ser positivo.');let candidates=0;for(let y=(angle?length:width)/2;y<input.heightMM;y+=stepY)for(let x=(angle?width:length)/2;x<input.widthMM;x+=stepX){if(++candidates>200000)throw Error('Módulos muito pequenos para o tamanho do letreiro.');const ix=Math.floor(x/sx),iy=Math.floor(y/sy),group=groupMap[iy*w+ix]-1;if(group<0)continue;const m={x,y,angle,group};if(fits(m,ctx,modules))modules.push(m);}}
  for(const g of mode==='fill'?[]:groups){

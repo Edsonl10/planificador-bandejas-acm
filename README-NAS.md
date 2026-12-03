@@ -68,6 +68,6 @@ A navegação no topo abre `led.html`. Refaça a imagem Docker na atualização:
 4. Distribua e confira. Arraste, gire, exclua ou adicione por duplo clique. Identifique os elementos na tabela.
 5. Exporte SVG/PNG ou use Imprimir/PDF.
 
-Para fita, cada trecho reto usa o intervalo de corte informado; o total é exibido em metros e não inclui conectores/emendas. A margem da borda é medida a partir da lateral do LED, incluindo os vazados. Curvas podem exigir maior afastamento para acomodar peças retas. O SVG é sanitizado e processado no navegador; não é enviado a serviços externos.
+Para fita, o traçado forma faixas contínuas com comprimentos múltiplos do intervalo de corte informado. O total em metros soma essas faixas. A margem da borda é medida a partir da lateral do LED, incluindo os vazados. Confira as curvas e emendas na montagem. O SVG é sanitizado e processado no navegador; não é enviado a serviços externos.
 
 Validação sem dependências: `node tests/led.test.js`, `node tests/led-svg.test.js`, `node tests/led-ui.test.js` e `node tests/acm-validation.test.js`.
