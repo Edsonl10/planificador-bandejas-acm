@@ -171,6 +171,81 @@ function cutStrip(points,cutStep,group){
  path.push(relative(onPath(edge,end)));
  return{x:anchor.x,y:anchor.y,angle:0,group,length,path};
 }
+function fillStripPaths(ctx,grid){
+ const vertical=ctx.orientation===90;
+ const across=vertical?ctx.widthMM:ctx.heightMM,along=vertical?ctx.heightMM:ctx.widthMM;
+ const pitch=ctx.width+(ctx.rowGap??ctx.gap);
+ const at=(position,offset)=>vertical?{x:offset,y:position}:{x:position,y:offset};
+ const alongOf=p=>vertical?p.y:p.x;
+ const acrossOf=p=>vertical?p.x:p.y;
+ const rows=[];
+ let totalSamples=0;
+ for(let offset=ctx.width/2+(ctx.edge||0)+Math.hypot(ctx.sx,ctx.sy);offset<across;offset+=pitch){
+  const samples=grid.samples([at(0,offset),at(along,offset)]),spans=[];
+  totalSamples+=samples.length;
+  if(totalSamples>800000)throw Error('Fitas muito estreitas para o tamanho do letreiro. Confira a escala.');
+  let first=null,last=null,group=-1;
+  for(const point of samples){
+   const next=grid.groupAt(point);
+   if(next!==group){
+    if(first&&first!==last)spans.push({ends:[first,last],group});
+    first=next>=0?point:null;
+    group=next;
+   }
+   last=point;
+  }
+  if(first&&first!==last)spans.push({ends:[first,last],group});
+  rows.push(spans);
+ }
+ function connection(fromSpan,toSpan,side){
+  if(fromSpan.group!==toSpan.group)return null;
+  const left=Math.max(alongOf(fromSpan.ends[0]),alongOf(toSpan.ends[0]));
+  const right=Math.min(alongOf(fromSpan.ends[1]),alongOf(toSpan.ends[1]));
+  if(left>=right)return null;
+  const from=fromSpan.ends[side],to=toSpan.ends[side];
+  const difference=Math.abs(alongOf(from)-alongOf(to));
+  const fitsTurn=(a,b)=>grid.samples([a,b]).every(p=>grid.groupAt(p)===fromSpan.group);
+  if(fitsTurn(from,to))return{from,to,difference};
+  // A small inset can keep the turn inside a changing contour.
+  if(difference>pitch+ctx.width)return null;
+  const shared=side?right:left;
+  const a=at(shared,acrossOf(from)),b=at(shared,acrossOf(to));
+  return fitsTurn(a,b)?{from:a,to:b,difference}:null;
+ }
+ const paths=[];
+ let active=[];
+ for(const [index,row] of rows.entries()){
+  const open=new Set(row),next=[];
+  for(const lane of active){
+   let best=null;
+   for(const span of open){
+    const turn=connection(lane.span,span,lane.side);
+    if(turn&&(!best||turn.difference<best.turn.difference))best={span,turn};
+   }
+   if(!best)continue;
+   const {span,turn}=best;
+   lane.points[lane.points.length-1]=turn.from;
+   lane.points.push(turn.to,span.ends[1-lane.side]);
+   next.push({...lane,span,side:1-lane.side});
+   open.delete(span);
+  }
+  for(const span of open){
+   // Begin on the side that gives the end the easiest turn into the next row.
+   let side=1,shortest=Infinity;
+   for(const following of rows[index+1]||[]){
+    for(const end of [1,0]){
+     const turn=connection(span,following,end);
+     if(turn&&turn.difference<shortest){side=end;shortest=turn.difference;}
+    }
+   }
+   const points=[span.ends[1-side],span.ends[side]];
+   paths.push({points,group:span.group});
+   next.push({points,span,side});
+  }
+  active=next;
+ }
+ return paths;
+}
 function distributeStrips(ctx,groups){
  const grid=stripGrid(ctx),output=[];
  let totalSamples=0;
@@ -202,12 +277,7 @@ function distributeStrips(ctx,groups){
   finish();
  }
  if(ctx.mode==='fill'){
-  const vertical=ctx.orientation===90;
-  const across=vertical?ctx.widthMM:ctx.heightMM,along=vertical?ctx.heightMM:ctx.widthMM;
-  const pitch=ctx.width+(ctx.rowGap??ctx.gap);
-  for(let offset=ctx.width/2+(ctx.edge||0)+Math.hypot(ctx.sx,ctx.sy);offset<across;offset+=pitch){
-   scan(vertical?[{x:offset,y:0},{x:offset,y:along}]:[{x:0,y:offset},{x:along,y:offset}]);
-  }
+  for(const {points,group} of fillStripPaths(ctx,grid))scan(points,false,group);
  }else{
   for(const group of groups){
    const start=output.length;
