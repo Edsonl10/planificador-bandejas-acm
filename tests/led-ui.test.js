@@ -56,5 +56,6 @@ vm.runInNewContext(fs.readFileSync('outputs/led.js','utf8'),context);
  assert.equal(pieces.length,1,'a run is drawn as one piece');
  assert.equal(pieces[0].id,'polyline');
  assert.equal(pieces[0].attributes.points,'0,0 300,0 300,200');
+ assert.ok(elements.view.children[0].children.some(child=>child.textContent.includes('Elemento 01: 0,5 m')), 'the preview and exports show the full length per letter');
  console.log('PASS: LED form validation, reserve and stale export protection');
 })().catch(error=>{console.error(error);process.exitCode=1});
